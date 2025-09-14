@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Registro Presenze (Demo con Admin)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    input, button, select { padding: 8px; margin: 5px; }
+    #status { margin-top: 15px; font-weight: bold; color: green; }
+    #admin { margin-top: 40px; border-top: 2px solid #ccc; padding-top: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 15px; }
+    table, th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    th { background: #f0f0f0; }
+  </style>
+</head>
+<body>
+  <h2>Registro Presenze - Demo</h2>
+  <input type="text" id="name" placeholder="Inserisci nome">
+  <button onclick="registerAttendance()">Registra Entrata/Uscita</button>
+  <p id="status"></p>
+
+  <div id="admin">
+    <h3>Area Admin</h3>
+    <label for="calendar">Seleziona giorno:</label>
+    <input type="date" id="calendar" onchange="showDayRecords()">
+    <div id="records"></div>
+  </div>
+
+  <script>
+    function getCurrentDateTime() {
+      const now = new Date();
+      const date = now.toISOString().split('T')[0]; // formato YYYY-MM-DD
+      const time = now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      return { date, time };
+    }
+
+    function registerAttendance() {
+      const name = document.getElementById('name').value.trim();
+      if (!name) {
+        alert("Inserisci un nome!");
+        return;
+      }
+
+      const { date, time } = getCurrentDateTime();
+
+      let records = JSON.parse(localStorage.getItem("attendance_records")) || [];
+      let lastRecord = records.filter(r => r.name === name && r.date === date).slice(-1)[0];
+
+      if (!lastRecord || lastRecord.uscita) {
+        // Nuovo ingresso
+        records.push({ name: name, date: date, ingresso: time, uscita: "", ore: 0 });
+        document.getElementById("status").innerText = name + " ha registrato l'ingresso alle " + time;
+      } else {
+        // Completamento uscita + calcolo ore
+        lastRecord.uscita = time;
+        lastRecord.ore = calculateHours(lastRecord.ingresso, lastRecord.uscita);
+        document.getElementById("status").innerText = name + " ha registrato l'uscita alle " + time + " (Totale: " + lastRecord.ore + " ore)";
+      }
+
+      localStorage.setItem("attendance_records", JSON.stringify(records));
+    }
+
+    function calculateHours(inTime, outTime) {
+      const [inH, inM] = inTime.split(":").map(Number);
+      const [outH, outM] = outTime.split(":").map(Number);
+      const start = new Date(0,0,0,inH,inM,0);
+      const end = new Date(0,0,0,outH,outM,0);
+      let diff = (end - start) / (1000 * 60 * 60);
+      return diff.toFixed(2);
+    }
+
+    function showDayRecords() {
+      const selectedDate = document.getElementById("calendar").value;
+      if (!selectedDate) return;
+
+      let records = JSON.parse(localStorage.getItem("attendance_records")) || [];
+      let dayRecords = records.filter(r => r.date === selectedDate);
+
+      if (dayRecords.length === 0) {
+        document.getElementById("records").innerHTML = "<p>Nessuna presenza trovata.</p>";
+        return;
+      }
+
+      let html = `<table>
+        <tr><th>Nome</th><th>Ingresso</th><th>Uscita</th><th>Ore Totali</th></tr>`;
+      dayRecords.forEach(r => {
+        html += `<tr>
+          <td>${r.name}</td>
+          <td>${r.ingresso}</td>
+          <td>${r.uscita || '-'}</td>
+          <td>${r.ore || '-'}</td>
+        </tr>`;
+      });
+      html += `</table>`;
+
+      document.getElementById("records").innerHTML = html;
+    }
+  </script>
+</body>
+</html>
